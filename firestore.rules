@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Matches collection rules
+    match /matches/{document} {
+      allow read, write: if true;
+    }
+    
+    // Leaderboard collection rules
+    match /leaderboard/{document} {
+      allow read, write: if true;
+    }
+
+    // Rooms collection rules
+    match /rooms/{roomCode} {
+      allow read, write: if true;
+    }
+  }
+}

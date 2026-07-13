@@ -1,0 +1,176 @@
+{
+  "entities": {
+    "match": {
+      "title": "Match",
+      "description": "A record of a completed Tic-Tac-Toe match.",
+      "type": "object",
+      "properties": {
+        "playerX": {
+          "type": "string",
+          "description": "Name or identifier of player X"
+        },
+        "playerO": {
+          "type": "string",
+          "description": "Name or identifier of player O"
+        },
+        "winner": {
+          "type": "string",
+          "enum": ["X", "O", "DRAW"],
+          "description": "The winner of the match"
+        },
+        "durationSecs": {
+          "type": "integer",
+          "description": "Duration of the match in seconds"
+        },
+        "turnsCount": {
+          "type": "integer",
+          "description": "Number of turns taken in the match"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["PVP", "AI"],
+          "description": "The game mode"
+        },
+        "difficulty": {
+          "type": "string",
+          "description": "AI difficulty level"
+        },
+        "timestamp": {
+          "type": "object",
+          "description": "Server timestamp of the match"
+        },
+        "date": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO date-time string of the match"
+        }
+      },
+      "required": ["playerX", "playerO", "winner", "durationSecs", "turnsCount", "mode"]
+    },
+    "leaderboardEntry": {
+      "title": "Leaderboard Entry",
+      "description": "Aggregated statistics for a single player.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The player's display name"
+        },
+        "games": {
+          "type": "integer",
+          "description": "Total games played"
+        },
+        "wins": {
+          "type": "integer",
+          "description": "Total wins"
+        },
+        "streak": {
+          "type": "integer",
+          "description": "Current win streak"
+        },
+        "winRate": {
+          "type": "integer",
+          "description": "Percentage of games won"
+        },
+        "lastUpdated": {
+          "type": "object",
+          "description": "Server timestamp of the last update"
+        }
+      },
+      "required": ["name", "games", "wins", "streak", "winRate"]
+    },
+    "room": {
+      "title": "Room",
+      "description": "An online multiplayer Tic-Tac-Toe room.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "description": "The unique 6-character room identifier"
+        },
+        "hostName": {
+          "type": "string",
+          "description": "Display name of the room host"
+        },
+        "guestName": {
+          "type": "string",
+          "description": "Display name of the room guest"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["WAITING", "PLAYING", "FINISHED", "ABANDONED"],
+          "description": "The state of the game room"
+        },
+        "board": {
+          "type": "array",
+          "description": "The 3x3 Tic-Tac-Toe grid state"
+        },
+        "turn": {
+          "type": "string",
+          "enum": ["X", "O"],
+          "description": "Whose turn it is to make a move"
+        },
+        "playerX": {
+          "type": "string",
+          "description": "The name of Player X"
+        },
+        "playerO": {
+          "type": "string",
+          "description": "The name of Player O"
+        },
+        "seriesScoreX": {
+          "type": "integer"
+        },
+        "seriesScoreO": {
+          "type": "integer"
+        },
+        "seriesScoreDraws": {
+          "type": "integer"
+        },
+        "winner": {
+          "type": "string",
+          "description": "Match winner ('X', 'O', 'DRAW' or null)"
+        },
+        "winningLine": {
+          "type": "array",
+          "description": "Indexes of the winning combination"
+        },
+        "autoPlayCountdown": {
+          "type": "integer",
+          "description": "Countdown timer for automated playing again"
+        },
+        "rematchVoteX": {
+          "type": "boolean"
+        },
+        "rematchVoteO": {
+          "type": "boolean"
+        },
+        "exitLobbyX": {
+          "type": "boolean"
+        },
+        "exitLobbyO": {
+          "type": "boolean"
+        },
+        "lastUpdated": {
+          "type": "object",
+          "description": "Timestamp of the last modification"
+        }
+      },
+      "required": ["roomCode", "hostName", "status", "board", "turn"]
+    }
+  },
+  "firestore": {
+    "/matches/{matchId}": {
+      "schema": "match",
+      "description": "Collection of match history records"
+    },
+    "/leaderboard/{playerName}": {
+      "schema": "leaderboardEntry",
+      "description": "Collection of leaderboard statistics for players"
+    },
+    "/rooms/{roomCode}": {
+      "schema": "room",
+      "description": "Online multiplayer room sessions"
+    }
+  }
+}

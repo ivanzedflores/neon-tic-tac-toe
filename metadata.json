@@ -1,0 +1,6 @@
+{
+  "name": "Neon Tic-Tac-Toe",
+  "description": "A minimalist, neon cyberpunk-themed Tic-Tac-Toe game with glowing aesthetics, local and AI match modes, detailed gameplay statistics, rankings, and custom neon color themes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
