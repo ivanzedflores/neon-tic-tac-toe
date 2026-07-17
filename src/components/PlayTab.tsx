@@ -1342,8 +1342,8 @@ export default function PlayTab({
                     : 'text-purple-400 text-glow-violet'
               }`}>
                 {matchWinner === 'DRAW' 
-                  ? 'Equalized Core' 
-                  : `${matchWinner === 'X' ? playerXName : playerOName} Wins!`}
+                  ? 'Tie Core' 
+                  : `${matchWinner === 'X' ? playerXName : playerOName} Victory!`}
               </h2>
               
               <p className="text-xs font-mono text-gray-400 mt-1">

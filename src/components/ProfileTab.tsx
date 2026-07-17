@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { User, Shield, Terminal, Zap, Flame, Award, Gamepad, Calendar, Clock, RotateCcw } from 'lucide-react';
 import { ThemeConfig, GameStats, MatchHistoryItem } from '../types';
 import { playSound } from '../lib/audio';
@@ -86,10 +86,48 @@ export default function ProfileTab({
   const activeAvatar = AVATARS[activeAvatarIdx];
   const AvatarIcon = activeAvatar.icon;
 
-  // Derive stats
-  const winRate = userStats.gamesPlayed > 0 
-    ? Math.round((userStats.winsX / userStats.gamesPlayed) * 100) 
-    : 0;
+  const localHistory = history;
+  const shouldShowCloudNotice = cloudHistory.length > 0 && localHistory.length === 0;
+
+  const getUserOutcome = (item: MatchHistoryItem) => {
+    const isPlayerX = item.playerX === userXName;
+    const isPlayerO = item.playerO === userXName;
+
+    if (!isPlayerX && !isPlayerO) return 'UNKNOWN';
+    if (item.winner === 'DRAW') return 'TIE';
+    if ((item.winner === 'X' && isPlayerX) || (item.winner === 'O' && isPlayerO)) {
+      return 'WIN';
+    }
+    return 'LOSS';
+  };
+
+  const totalMatches = userStats.gamesPlayed;
+  const totalWins = userStats.winsX;
+  const totalLosses = userStats.winsO;
+  const totalTies = userStats.draws;
+  const totalWinRate = totalMatches > 0 ? Math.round((userStats.winsX / totalMatches) * 100) : 0;
+
+  const modeStats = useMemo(() => {
+    const stats = {
+      PVP: { games: 0, wins: 0, ties: 0, losses: 0 },
+      ONLINE: { games: 0, wins: 0, ties: 0, losses: 0 },
+      AI: { games: 0, wins: 0, ties: 0, losses: 0 },
+    } as const;
+
+    localHistory.forEach((item) => {
+      const result = getUserOutcome(item);
+      if (result === 'UNKNOWN') return;
+      const bucket = stats[item.mode];
+      bucket.games += 1;
+      if (result === 'WIN') bucket.wins += 1;
+      if (result === 'TIE') bucket.ties += 1;
+      if (result === 'LOSS') bucket.losses += 1;
+    });
+
+    return stats;
+  }, [localHistory, userXName]);
+
+  const formatWinRate = (wins: number, games: number) => games > 0 ? Math.round((wins / games) * 100) : 0;
 
   const averageTurns = userStats.totalTurns > 0 
     ? (userStats.totalTurns / userStats.gamesPlayed).toFixed(1) 
@@ -211,10 +249,10 @@ export default function ProfileTab({
           >
             <span className="text-[9px] font-mono text-gray-500 uppercase tracking-wider flex items-center gap-1">
               <Gamepad size={12} className={theme.textXClass} />
-              Matches Synced
+              Matches Played
             </span>
             <span className="text-2xl font-mono font-bold text-gray-200">
-              {userStats.gamesPlayed}
+              {totalMatches}
             </span>
           </div>
 
@@ -225,10 +263,10 @@ export default function ProfileTab({
           >
             <span className="text-[9px] font-mono text-gray-500 uppercase tracking-wider flex items-center gap-1">
               <Award size={12} className={theme.textOClass} />
-              Hacker Win Ratio
+              Win Ratio
             </span>
             <span className="text-2xl font-mono font-bold text-gray-200">
-              {winRate}%
+              {totalWinRate}%
             </span>
           </div>
 
@@ -241,7 +279,7 @@ export default function ProfileTab({
               Total Victories (Wins)
             </span>
             <span className={`text-lg font-mono font-bold ${theme.textXClass}`}>
-              {userStats.winsX}
+              {totalWins}
             </span>
           </div>
 
@@ -254,7 +292,7 @@ export default function ProfileTab({
               Defeats (Losses)
             </span>
             <span className="text-lg font-mono font-bold text-red-500">
-              {userStats.winsO}
+              {totalLosses}
             </span>
           </div>
 
@@ -275,6 +313,36 @@ export default function ProfileTab({
             <span className="text-md font-mono font-bold text-yellow-400">
               MAX COMPATIBILITY: {userStats.maxStreak} wins
             </span>
+          </div>
+
+          {/* Match Mode Breakdown */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 w-full col-span-2">
+            {[
+              { label: 'Local PVP', stats: modeStats.PVP },
+              { label: 'Online PVP', stats: modeStats.ONLINE },
+              { label: 'AI Matches', stats: modeStats.AI },
+            ].map((mode) => (
+              <div
+                key={mode.label}
+                className="bg-black/15 border border-white/5 p-4 rounded-2xl flex flex-col gap-2 hover:border-white/10 transition-colors"
+                style={{ backgroundColor: theme.bgMedium }}
+              >
+                <span className="text-[9px] font-mono text-gray-500 uppercase tracking-wider flex items-center gap-1">
+                  <Gamepad size={12} className={theme.textXClass} />
+                  {mode.label}
+                </span>
+                <span className="text-2xl font-mono font-bold text-gray-200">
+                  {mode.stats.games}
+                </span>
+                <span className="text-[10px] font-mono text-gray-400 uppercase tracking-wider">
+                  Win Rate {formatWinRate(mode.stats.wins, mode.stats.games)}%
+                </span>
+                <div className="flex items-center justify-between text-[10px] font-mono text-gray-500">
+                  <span>Wins {mode.stats.wins}</span>
+                  <span>Ties {mode.stats.ties}</span>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -298,7 +366,7 @@ export default function ProfileTab({
               Logs of past tactical matches
             </p>
           </div>
-          {cloudHistory.length > 0 && (
+          {localHistory.length > 0 && (
             <button
               id="clear-logs-btn"
               onClick={() => {
@@ -325,7 +393,7 @@ export default function ProfileTab({
                 Reading Cloud Databases...
               </span>
             </div>
-          ) : cloudHistory.length === 0 ? (
+          ) : localHistory.length === 0 ? (
             <div className="p-8 text-center flex flex-col items-center justify-center gap-1">
               <span className="text-gray-600 font-mono text-xs uppercase tracking-widest">
                 No past runs found
@@ -335,7 +403,7 @@ export default function ProfileTab({
               </span>
             </div>
           ) : (
-            cloudHistory.map((game) => {
+            localHistory.map((game) => {
               const userWonX = game.winner === 'X';
               const userLostO = game.winner === 'O';
               
@@ -376,7 +444,7 @@ export default function ProfileTab({
                     <span className={`text-xs font-bold ${
                       userWonX ? theme.textXClass : userLostO ? 'text-red-400' : 'text-purple-400'
                     }`}>
-                      {userWonX ? 'DEFEATED' : userLostO ? 'CRASHED' : 'EQUALIZED'}
+                      {userWonX ? 'VICTORY' : userLostO ? 'DEFEAT' : 'TIE'}
                     </span>
                     <span className="text-[9px] text-gray-600 flex items-center gap-1 mt-0.5">
                       <Clock size={10} />

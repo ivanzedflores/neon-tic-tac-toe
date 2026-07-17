@@ -28,3 +28,22 @@ CREATE TABLE IF NOT EXISTS leaderboard (
 
 -- Index for retrieving top leaders quickly
 CREATE INDEX IF NOT EXISTS idx_leaderboard_rank ON leaderboard(wins DESC, win_rate DESC);
+
+-- 3. Players Table
+CREATE TABLE IF NOT EXISTS players (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT UNIQUE NOT NULL
+);
+
+-- 4. Scores Table
+CREATE TABLE IF NOT EXISTS scores (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    player_id INTEGER NOT NULL,
+    points INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE
+);
+
+-- Index for sorting high scores quickly
+CREATE INDEX IF NOT EXISTS idx_scores_points ON scores(points DESC);
+

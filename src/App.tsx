@@ -4,7 +4,7 @@
  */
 
 import { useState, useEffect } from 'react';
-import { Settings, ShieldAlert, Palette, BookOpen, Grid3X3, BarChart3, User } from 'lucide-react';
+import { Settings, ShieldAlert, Palette, BookOpen, Grid3X3, BarChart3, User, Database } from 'lucide-react';
 import { THEMES } from './lib/themes';
 import { playSound, setAmbientHum } from './lib/audio';
 import { UserSettings, GameStats, MatchHistoryItem, BoardState, ThemeConfig, ThemeId } from './types';
@@ -13,6 +13,7 @@ import { UserSettings, GameStats, MatchHistoryItem, BoardState, ThemeConfig, The
 import PlayTab from './components/PlayTab';
 import RankTab from './components/RankTab';
 import ProfileTab from './components/ProfileTab';
+import ApiDbTab from './components/ApiDbTab';
 import SettingsModal from './components/SettingsModal';
 import RulesModal from './components/RulesModal';
 import StatsDetailsModal from './components/StatsDetailsModal';
@@ -25,7 +26,7 @@ const USERNAME_KEY = 'NEON_TTT_USERNAME_V1';
 
 export default function App() {
   // Global View Navigation State
-  const [activeTab, setActiveTab] = useState<'PLAY' | 'RANK' | 'PROFILE'>('PLAY');
+  const [activeTab, setActiveTab] = useState<'PLAY' | 'RANK' | 'PROFILE' | 'SQLITE'>('PLAY');
 
   // Modals Open/Close States
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -149,7 +150,7 @@ export default function App() {
 
   // Hard Reset global app storage logs
   const handleResetAllData = () => {
-    setLifetimeStats({
+    const resetStats = {
       gamesPlayed: 0,
       winsX: 0,
       winsO: 0,
@@ -158,7 +159,9 @@ export default function App() {
       maxStreak: 0,
       totalTurnTimeSecs: 0,
       totalTurns: 0,
-    });
+    };
+
+    setLifetimeStats(resetStats);
     setMatchHistory([]);
     setUserXName('Lead_Strategist');
     setSettings({
@@ -169,6 +172,14 @@ export default function App() {
       hapticFeedback: true,
       activeTheme: 'BENTO_GRID',
     });
+
+    try {
+      localStorage.removeItem(STATS_KEY);
+      localStorage.removeItem(HISTORY_KEY);
+      localStorage.removeItem(USERNAME_KEY);
+    } catch (e) {
+      console.error('Failed to clear local storage during reset:', e);
+    }
   };
 
   const handleOpenStatsDetails = (winner: 'X' | 'O' | 'DRAW', board: BoardState, turns: number, duration: number) => {
@@ -459,6 +470,7 @@ export default function App() {
             onClearHistory={handleClearHistory}
           />
         )}
+
       </main>
 
       {/* Watermark Footer */}

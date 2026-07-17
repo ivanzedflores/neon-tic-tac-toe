@@ -8,6 +8,7 @@ DB_FILE = 'tictactoe.db'
 
 def get_db_connection():
     conn = sqlite3.connect(DB_FILE)
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -40,6 +41,25 @@ def init_db():
             streak INTEGER NOT NULL DEFAULT 0,
             win_rate INTEGER NOT NULL DEFAULT 0,
             last_updated TEXT NOT NULL
+        )
+    ''')
+    
+    # Create players table
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS players (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT UNIQUE NOT NULL
+        )
+    ''')
+    
+    # Create scores table
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS scores (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            player_id INTEGER NOT NULL,
+            points INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE
         )
     ''')
     
@@ -180,6 +200,145 @@ def get_leaderboard():
                 'winRate': r['win_rate']
             })
         return jsonify(leaderboard)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/players', methods=['GET'])
+def get_players():
+    """Fetches all players sorted by name."""
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute('SELECT * FROM players ORDER BY name')
+        rows = cursor.fetchall()
+        conn.close()
+        
+        players = [{'id': r['id'], 'name': r['name']} for r in rows]
+        return jsonify(players)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/players', methods=['POST'])
+def create_player():
+    """Creates a new player. Returns existing player if name matches."""
+    data = request.json or {}
+    name = data.get('name', '').strip()
+    if not name:
+        return jsonify({'error': 'name is required'}), 400
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute('INSERT INTO players (name) VALUES (?)', (name,))
+        player_id = cursor.lastrowid
+        conn.commit()
+        conn.close()
+        return jsonify({'id': player_id, 'name': name}), 201
+    except sqlite3.IntegrityError:
+        try:
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            cursor.execute('SELECT id FROM players WHERE name = ?', (name,))
+            row = cursor.fetchone()
+            conn.close()
+            if row:
+                return jsonify({'id': row['id'], 'name': name}), 200
+        except Exception:
+            pass
+        return jsonify({'error': 'Player already exists'}), 409
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/scores', methods=['GET'])
+def get_scores():
+    """Fetches all scores sorted by points descending, including player name."""
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT scores.id, scores.player_id, players.name as player_name, scores.points, scores.created_at
+            FROM scores
+            JOIN players ON scores.player_id = players.id
+            ORDER BY scores.points DESC, scores.created_at DESC
+        ''')
+        rows = cursor.fetchall()
+        conn.close()
+        
+        scores = []
+        for r in rows:
+            scores.append({
+                'id': r['id'],
+                'playerId': r['player_id'],
+                'playerName': r['player_name'],
+                'points': r['points'],
+                'createdAt': r['created_at']
+            })
+        return jsonify(scores)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/scores', methods=['POST'])
+def save_score():
+    """Saves a score. Supports either playerId directly or resolving via playerName."""
+    data = request.json or {}
+    player_id = data.get('playerId')
+    player_name = data.get('playerName', '').strip()
+    points = data.get('points')
+    created_at = data.get('createdAt', datetime.utcnow().isoformat())
+    
+    if points is None:
+        return jsonify({'error': 'points is required'}), 400
+        
+    try:
+        points = int(points)
+    except ValueError:
+        return jsonify({'error': 'points must be an integer'}), 400
+        
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        
+        # Resolve or create player if playerName is provided
+        if player_id is None and player_name:
+            cursor.execute('SELECT id FROM players WHERE name = ?', (player_name,))
+            row = cursor.fetchone()
+            if row:
+                player_id = row['id']
+            else:
+                cursor.execute('INSERT INTO players (name) VALUES (?)', (player_name,))
+                player_id = cursor.lastrowid
+                
+        if player_id is None:
+            conn.close()
+            return jsonify({'error': 'playerId or playerName is required'}), 400
+            
+        # Verify player_id exists
+        cursor.execute('SELECT name FROM players WHERE id = ?', (player_id,))
+        player_row = cursor.fetchone()
+        if not player_row:
+            conn.close()
+            return jsonify({'error': 'player not found'}), 404
+            
+        resolved_name = player_row['name']
+        
+        cursor.execute('''
+            INSERT INTO scores (player_id, points, created_at)
+            VALUES (?, ?, ?)
+        ''', (player_id, points, created_at))
+        score_id = cursor.lastrowid
+        
+        conn.commit()
+        conn.close()
+        
+        return jsonify({
+            'status': 'success',
+            'score': {
+                'id': score_id,
+                'playerId': player_id,
+                'playerName': resolved_name,
+                'points': points,
+                'createdAt': created_at
+            }
+        }), 201
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
